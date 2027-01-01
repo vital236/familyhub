@@ -139,21 +139,30 @@ export function AuthProvider({ children }) {
 
   // Sign up with email, password, and display name
   const signUp = async (email, password, displayName) => {
-    const { data, error } = await supabase.auth.signUp({ email, password });
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          display_name: displayName,
+          avatar_emoji: '😊',
+        },
+      },
+    });
     if (error) throw error;
 
     const user = data.user;
     if (!user) throw new Error('Регистрация не удалась');
 
-    // Create profile row
-    const { error: profileError } = await supabase.from('profiles').insert({
+    // Upsert profile (trigger usually creates it, but we ensure it exists)
+    const { error: profileError } = await supabase.from('profiles').upsert({
       id: user.id,
       email,
       display_name: displayName,
       avatar_emoji: '😊',
-    });
+    }, { onConflict: 'id' });
 
-    if (profileError) throw profileError;
+    if (profileError) console.warn('Profile upsert warning:', profileError.message);
 
     await refreshData(user.id);
     return data;
